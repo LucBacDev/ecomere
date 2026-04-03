@@ -19,7 +19,7 @@ class ChangePasswordController extends Controller
 
     public function show()
     {
-        return view('auth.change-password');
+        return view('frontend.auth.password-change');
     }
 
     public function update(Request $request)

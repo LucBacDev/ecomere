@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use App\Models\Category;
 
 class Product extends Model
 {
@@ -11,9 +12,17 @@ class Product extends Model
         'description',
         'price',
         'image',
+        'category_id',
+        'sizes',
     ];
 
     protected $casts = [
         'price' => 'decimal:2',
+        'sizes' => 'array',
     ];
+
+    public function category()
+    {
+        return $this->belongsTo(Category::class);
+    }
 }

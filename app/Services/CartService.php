@@ -11,17 +11,31 @@ class CartService
      * Batch fetch all products to avoid N+1 queries
      * Returns detailed items with product objects for display
      */
-    public static function getCartWithTotals($cart, $format = 'display')
+    /**
+     * Calculate cart totals with products from database
+     */
+    public static function getCartWithTotals(array $cart, string $format = 'display'): array
     {
         if (empty($cart)) {
             return ['items' => [], 'total' => 0];
         }
 
-        $products = Product::whereIn('id', array_keys($cart))->get()->keyBy('id');
+        // Extract product IDs from composite keys (id_size)
+        $productIds = [];
+        foreach (array_keys($cart) as $cartKey) {
+            $parts = explode('_', $cartKey);
+            $productIds[] = $parts[0];
+        }
+
+        $products = Product::whereIn('id', array_unique($productIds))->get()->keyBy('id');
         $cartItems = [];
         $total = 0;
         
-        foreach ($cart as $productId => $quantity) {
+        foreach ($cart as $cartKey => $quantity) {
+            $parts = explode('_', $cartKey);
+            $productId = $parts[0];
+            $size = $parts[1] ?? 'S'; // Fallback gracefully
+            
             if (!isset($products[$productId])) {
                 continue; // Skip orphaned products
             }
@@ -31,15 +45,18 @@ class CartService
             
             if ($format === 'display') {
                 $cartItems[] = [
-                    'product' => $product,
+                    'cartKey'  => $cartKey,
+                    'product'  => $product,
+                    'size'     => $size,
                     'quantity' => $quantity,
                     'subtotal' => $subtotal,
                 ];
             } else {
                 // 'order' format for storing in database
-                $cartItems[$productId] = [
+                $cartItems[$cartKey] = [
                     'name' => $product->name,
                     'price' => (float) $product->price,
+                    'size' => $size,
                     'quantity' => $quantity,
                 ];
             }
@@ -54,27 +71,39 @@ class CartService
      * Verify all cart items exist in database
      * Optimized to avoid redundant queries when called with products array
      */
-    public static function validateCart($cart, $productsCollection = null)
+    /**
+     * Verify all cart items exist in database
+     */
+    public static function validateCart(array $cart, $productsCollection = null): bool
     {
         if (empty($cart)) {
             return true;
         }
 
+        $productIds = [];
+        foreach (array_keys($cart) as $cartKey) {
+            $parts = explode('_', $cartKey);
+            $productIds[] = $parts[0];
+        }
+
         // If products already fetched, reuse them (optimization)
         if ($productsCollection !== null) {
-            $count = $productsCollection->whereIn('id', array_keys($cart))->count();
+            $count = $productsCollection->whereIn('id', array_unique($productIds))->count();
         } else {
-            $count = Product::whereIn('id', array_keys($cart))->count();
+            $count = Product::whereIn('id', array_unique($productIds))->count();
         }
         
-        return $count === count($cart);
+        return $count === count(array_unique($productIds));
     }
 
     /**
      * Get order items - delegates to getCartWithTotals with 'order' format
      * Eliminates code duplication
      */
-    public static function getOrderItems($cart)
+    /**
+     * Get order items
+     */
+    public static function getOrderItems(array $cart): array
     {
         return self::getCartWithTotals($cart, 'order');
     }

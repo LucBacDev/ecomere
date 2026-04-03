@@ -23,54 +23,53 @@ class CartController
     {
         $validated = $request->validate([
             'quantity' => 'required|integer|min:1|max:1000',
+            'size' => 'required|string',
         ]);
 
         $cart = session('cart', []);
         $quantity = $validated['quantity'];
+        $cartKey = $product->id . '_' . $validated['size'];
 
-        if (isset($cart[$product->id])) {
-            // Enforce max quantity ceiling even when adding to existing item
-            $cart[$product->id] = min($cart[$product->id] + $quantity, 1000);
+        if (isset($cart[$cartKey])) {
+            $cart[$cartKey] = min($cart[$cartKey] + $quantity, 1000);
         } else {
-            $cart[$product->id] = $quantity;
+            $cart[$cartKey] = $quantity;
         }
 
         session(['cart' => $cart]);
-        return redirect()->back()->with('success', 'Product added to cart');
+        return redirect()->route('cart.view')->with('success', 'Product added to cart');
     }
 
-    public function remove(Product $product)
+    public function remove($cartKey)
     {
         $cart = session('cart', []);
-        unset($cart[$product->id]);
+        unset($cart[$cartKey]);
         session(['cart' => $cart]);
 
         return redirect()->back()->with('success', 'Product removed from cart');
     }
 
-    public function increaseQuantity(Product $product)
+    public function increaseQuantity($cartKey)
     {
         $cart = session('cart', []);
         
-        if (isset($cart[$product->id]) && $cart[$product->id] < 1000) {
-            $cart[$product->id]++;
-        } elseif (!isset($cart[$product->id])) {
-            $cart[$product->id] = 1;
+        if (isset($cart[$cartKey]) && $cart[$cartKey] < 1000) {
+            $cart[$cartKey]++;
         }
 
         session(['cart' => $cart]);
         return redirect()->back()->with('success', 'Quantity increased');
     }
 
-    public function decreaseQuantity(Product $product)
+    public function decreaseQuantity($cartKey)
     {
         $cart = session('cart', []);
         
-        if (isset($cart[$product->id])) {
-            if ($cart[$product->id] > 1) {
-                $cart[$product->id]--;
+        if (isset($cart[$cartKey])) {
+            if ($cart[$cartKey] > 1) {
+                $cart[$cartKey]--;
             } else {
-                unset($cart[$product->id]);
+                unset($cart[$cartKey]);
             }
             session(['cart' => $cart]);
         }
